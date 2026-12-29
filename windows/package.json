@@ -1,0 +1,20 @@
+{
+  "name": "voyage-desertique-windows",
+  "private": true,
+  "scripts": {
+    "copie": "node -e \"require('fs').cpSync('../docs','app/game',{recursive:true})\"",
+    "start": "npm run copie && electron app",
+    "exe": "npm run copie && electron-builder --win portable --x64"
+  },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "fr.voyage.desertique",
+    "productName": "Voyage Desertique",
+    "electronVersion": "45.8.2",
+    "directories": { "app": "app", "output": "dist", "buildResources": "build" },
+    "electronLanguages": ["fr", "en-US"],
+    "compression": "maximum",
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "build/icon.ico", "signExecutable": false },
+    "portable": { "artifactName": "Voyage Desertique.exe", "requestExecutionLevel": "user", "splashImage": "build/splash.bmp" }
+  }
+}

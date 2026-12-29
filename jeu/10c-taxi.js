@@ -1,0 +1,18 @@
+/* ============ 10c. Taxi (débloqué par un code dans les réglages) ============ */
+let taxiG = null, taxiT = 0;
+function taxiMesh() {
+  const g = new THREE.Group(); g.add(skeletonMesh(0xf0b41c, .02)); for (const s of SLOTS) { const m = partMesh(s.t, s.t === 'roue' ? 0xe8e4d8 : 0xf0b41c, .02); m.position.copy(s.p); m.rotation.copy(s.r); g.add(m); }
+  const b = new Builder(); b.rbox('plain', .62, .2, .2, 0, 1.94, .2, .03, { t: 0xfff2c8 }); for (const s of [1, -1]) for (let i = 0; i < 22; i++) b.box('plain', .012, .05, .05, s * .957, .93 + (i & 1) * .05, -.55 + i * .05, { t: 0x14110e }); g.add(b.build()); const L = signMat('TAXI', { w: 256, h: 80, bg: '#fff2c8', fg: '#1b1713' }); for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.58, .17), L); m.position.set(0, 1.94, .2 + s * .102); if (s < 0) m.rotation.y = PI; g.add(m); } return g;
+}
+const honk = d => { for (const f of [370, 466]) { sfx.tone(.16, .16, f, f * .99, 'square', null, 0, d); sfx.tone(.16, .3, f, f * .99, 'square', null, 0, d + .24); } };
+async function callTaxi() {
+  if (G.menu || G.over || G.busy || G.paused) return; if (G.driving && G.seat > 1) return toast('Seul le conducteur peut appeler le taxi'); G.busy = true; honk(0);
+  const oz = poi(GOAL).z, z = !G.won && pl.p.z > oz + 60 ? max(pl.p.z - 1000, oz) : pl.p.z - 1000, near = z === oz, dx = roadDX(z), yaw = Math.atan(dx), x = roadX(z) + 1.7, withCar = !NET.on || !NET.drv || NET.drv === NET.me; $('load').hidden = false; $('bar').style.width = '15%'; setT('load-t', withCar ? 'Le taxi t’emmène 1 km plus loin, avec ta voiture' : 'Le taxi t’emmène 1 km plus loin'); await sleep(450);
+  const p = V(x - (G.driving ? 0 : 1.75), roadH(z), z); pl.p.copy(p); pl.vx = pl.vz = pl.vy = 0; pl.gnd = true; pl.yaw = yaw; pl.pit = -.05; if (pl.held) pl.held.g.position.copy(p); if (withCar) { carPlace(x, z, yaw); if (wheelsOK()) { car.frozen = false; car.settle = 2; } if (!G.ride) ev('tx', [r2(x), r2(z), r3(yaw)]); } if (!NET.on || NET.host && netTargets().length < 2) [...zombies].forEach(freeZombie); trk.forEach(t => t.cut());
+  sitesUpdate(p, true); for (let i = 0; i < 150 && !terrUpdate(p, 5); i++) { $('bar').style.width = min(96, 20 + i * 2) + '%'; await frame(); } for (let i = 0; i < 45; i++) roadUpdate(p); scLast = ''; scatterUpdate(p); camP.set(0, -999, 0); LOOK.oy = LOOK.op = 0;
+  taxiG ||= taxiMesh(); scene.add(taxiG); taxiT = 9; taxiG.z = z - 11; taxiG.v = 0; G.busy = false; $('load').hidden = true; honk(.3); toast(near ? 'Le taxi te dépose devant chez maman' : '1 km parcouru en taxi'); hudObj(); saveNow();
+}
+function taxiUpdate(dt) { if (taxiT <= 0) return; taxiT -= dt; if (taxiT <= 0) { taxiG.removeFromParent(); return; } if (taxiT < 7.4) taxiG.v = min(24, taxiG.v + 7 * dt); taxiG.z -= taxiG.v * dt; const z = taxiG.z, x = roadX(z) + 1.7; taxiG.position.set(x, roadH(z), z); taxiG.rotation.set(Math.atan((roadH(z - 1) - roadH(z + 1)) / 2), Math.atan(roadDX(z)), 0, 'YXZ'); if (random() < dt * 14) puff(x + .6, roadH(z) + .4, z + 2.6, { c: [.4, .37, .34], vy: .4, s: .25, a: .18, g: 3, l: 1 }); }
+NEV.tx = (a, d) => { if (!carMine() || G.driving) return; carPlace(num(d[0]), num(d[1]), num(d[2], -7, 7)); if (wheelsOK()) { car.frozen = false; car.settle = 2; } };
+function taxiUi() { $('b-taxi').hidden = !OPT.taxi; document.body.classList.toggle('taxi', !!OPT.taxi); }
+function useCode() { const i = $('o-code'), c = i.value.trim().toLowerCase(); if (!c) return; if (c === 'taxi') { setT('o-msg', OPT.taxi ? 'Le taxi est déjà débloqué.' : 'Taxi débloqué : le bouton « Appeler taxi » est sous ton inventaire.'); OPT.taxi = 1; store.set('vd-opt', OPT); taxiUi(); honk(0); i.value = ''; i.blur(); } else setT('o-msg', 'Code inconnu.'); }
